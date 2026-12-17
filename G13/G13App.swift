@@ -7,6 +7,7 @@ import SwiftUI
 
 @main
 struct G13App: App {
+    @NSApplicationDelegateAdaptor(G13AppDelegate.self) private var appDelegate
     @StateObject private var controller = G13Controller()
 
     var body: some Scene {

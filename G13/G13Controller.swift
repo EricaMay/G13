@@ -11,6 +11,7 @@ final class G13Controller: ObservableObject {
     let device: G13Device
     let keyMapper: KeyMapper
     let profileManager: ProfileManager
+    private var cancellables = Set<AnyCancellable>()
 
     init() {
         self.device = G13Device()
@@ -18,6 +19,7 @@ final class G13Controller: ObservableObject {
         self.profileManager = ProfileManager()
 
         setupCallbacks()
+        setupApplicationEvents()
         keyMapper.checkAccessibility()
         device.startMonitoring()
     }
@@ -41,6 +43,21 @@ final class G13Controller: ObservableObject {
         profileManager.backlightR = red
         profileManager.backlightG = green
         profileManager.backlightB = blue
+    }
+
+    private func setupApplicationEvents() {
+        NotificationCenter.default.publisher(for: .g13ShowSettingsRequested)
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    SettingsWindowController.shared.show(
+                        device: self.device,
+                        keyMapper: self.keyMapper,
+                        profileManager: self.profileManager
+                    )
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private func setupCallbacks() {
