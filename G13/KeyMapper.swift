@@ -85,6 +85,8 @@ class KeyMapper: ObservableObject {
     ]
 
     private var accessibilityTimer: Timer?
+    private var activeKeyActions: [String: KeyAction] = [:]
+    private var activeJoystickActions: [String: KeyAction] = [:]
 
     func checkAccessibility() {
         hasAccessibility = AXIsProcessTrusted()
@@ -116,14 +118,14 @@ class KeyMapper: ObservableObject {
 
     // Handle a G13 key press/release. If the key has no mapping, it is ignored.
     func handleKey(name: String, isPressed: Bool, mapping: [String: KeyAction]) {
-        guard hasAccessibility else { return }
-        guard let action = mapping[name] else { return }
-
-        if KeyMapper.modifierKeycodes.contains(action.keycode)
-            && !action.shift && !action.control && !action.option && !action.command {
-            sendModifierEvent(keycode: action.keycode, keyDown: isPressed)
+        if isPressed {
+            guard hasAccessibility, activeKeyActions[name] == nil,
+                  let action = mapping[name] else { return }
+            activeKeyActions[name] = action
+            send(action: action, keyDown: true)
         } else {
-            sendKeyEvent(action: action, keyDown: isPressed)
+            guard let action = activeKeyActions.removeValue(forKey: name) else { return }
+            send(action: action, keyDown: false)
         }
     }
 
@@ -140,25 +142,55 @@ class KeyMapper: ObservableObject {
         let newLeft  = Int(x) < (center - deadzone)
         let newRight = Int(x) > (center + deadzone)
 
-        if newUp != joyUp {
-            joyUp = newUp
-            if let action = mapping["UP"] { sendKeyEvent(action: action, keyDown: newUp) }
+        updateJoystickDirection("UP", isPressed: newUp, previous: &joyUp, mapping: mapping)
+        updateJoystickDirection("DOWN", isPressed: newDown, previous: &joyDown, mapping: mapping)
+        updateJoystickDirection("LEFT", isPressed: newLeft, previous: &joyLeft, mapping: mapping)
+        updateJoystickDirection("RIGHT", isPressed: newRight, previous: &joyRight, mapping: mapping)
+    }
+
+    func releaseAllInputs() {
+        for action in activeKeyActions.values {
+            send(action: action, keyDown: false)
         }
-        if newDown != joyDown {
-            joyDown = newDown
-            if let action = mapping["DOWN"] { sendKeyEvent(action: action, keyDown: newDown) }
+        for action in activeJoystickActions.values {
+            send(action: action, keyDown: false)
         }
-        if newLeft != joyLeft {
-            joyLeft = newLeft
-            if let action = mapping["LEFT"] { sendKeyEvent(action: action, keyDown: newLeft) }
-        }
-        if newRight != joyRight {
-            joyRight = newRight
-            if let action = mapping["RIGHT"] { sendKeyEvent(action: action, keyDown: newRight) }
-        }
+        activeKeyActions.removeAll()
+        activeJoystickActions.removeAll()
+        joyUp = false
+        joyDown = false
+        joyLeft = false
+        joyRight = false
     }
 
     // MARK: - CGEvent injection
+
+    private func updateJoystickDirection(
+        _ direction: String,
+        isPressed: Bool,
+        previous: inout Bool,
+        mapping: [String: KeyAction]
+    ) {
+        guard isPressed != previous else { return }
+        previous = isPressed
+
+        if isPressed {
+            guard let action = mapping[direction] else { return }
+            activeJoystickActions[direction] = action
+            send(action: action, keyDown: true)
+        } else if let action = activeJoystickActions.removeValue(forKey: direction) {
+            send(action: action, keyDown: false)
+        }
+    }
+
+    private func send(action: KeyAction, keyDown: Bool) {
+        if KeyMapper.modifierKeycodes.contains(action.keycode)
+            && !action.shift && !action.control && !action.option && !action.command {
+            sendModifierEvent(keycode: action.keycode, keyDown: keyDown)
+        } else {
+            sendKeyEvent(action: action, keyDown: keyDown)
+        }
+    }
 
     private func sendKeyEvent(action: KeyAction, keyDown: Bool) {
         guard let event = CGEvent(

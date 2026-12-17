@@ -143,9 +143,21 @@ class G13Device: ObservableObject {
 
         IOHIDDeviceUnscheduleFromRunLoop(dev, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
 
+        // Synthesize releases before forgetting device state. Otherwise a USB
+        // disconnect while a key is held can leave the injected macOS key down.
+        let keysToRelease = pressedKeys
+        for key in keysToRelease {
+            onKeyChanged?(key, false)
+        }
+        if joystickX != 128 || joystickY != 128 {
+            onJoystickChanged?(128, 128)
+        }
+
         device = nil
         isConnected = false
         pressedKeys = []
+        joystickX = 128
+        joystickY = 128
         print("[G13Device] G13 disconnected")
 
         DispatchQueue.main.async { [weak self] in
@@ -210,6 +222,9 @@ class G13Device: ObservableObject {
                         let name = idx < G13Device.keyNames.count ? G13Device.keyNames[idx] : "?"
                         if G13Device.ignoredKeys.contains(name) { continue }
                         if now { pressedKeys.insert(name) } else { pressedKeys.remove(name) }
+#if DEBUG
+                        print("[G13Device] \(name) \(now ? "down" : "up")")
+#endif
                         onKeyChanged?(name, now)
                     }
                 }

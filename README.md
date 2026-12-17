@@ -26,9 +26,15 @@ Since Logitech has discontinued support for the G13, there is no official driver
 
 ## Requirements
 
-- macOS 14.0 (Sonoma) or later
+- macOS 14.6 (Sonoma) or later
 - Logitech G13 Advanced Gameboard
 - Accessibility permission (required for key injection)
+
+### Compatibility
+
+The source build is verified on Apple silicon with macOS 27.2.1, Xcode 27,
+and the macOS 27 SDK. The app continues to deploy back to macOS 14.6 and does
+not require a kernel extension or DriverKit system extension.
 
 ## Installation
 
@@ -123,6 +129,7 @@ The G13 communicates via USB Full Speed (12 Mb/s):
 ```
 G13/
 ├── G13App.swift                 — App entry point (menu bar)
+├── G13Controller.swift          — App lifecycle and device/profile coordination
 ├── G13Device.swift              — USB/HID communication, auto-reconnect
 ├── G13LCD.swift                 — LCD framebuffer + 5×7 bitmap font
 ├── KeyMapper.swift              — Key remapping + CGEvent injection
